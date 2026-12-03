@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adivina el personaje · Pantalla</title>
+  <link rel="icon" href="/assets/caramelo.png">
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .screen main { max-width: 1400px; }
+    .countdown { font-size: clamp(4rem, 18vw, 12rem); font-weight: 800; line-height: 1; margin: 10px 0; font-variant-numeric: tabular-nums; }
+    .join { display: inline-block; background: #fff; color: var(--title); font-weight: 800; border-radius: 16px; padding: 12px 28px; font-size: clamp(1.4rem, 4vw, 3rem); margin-top: 10px; }
+    .stats { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; margin-top: 26px; }
+    .stat { background: rgba(255,255,255,.14); border-radius: 18px; padding: 14px 30px; min-width: 190px; }
+    .stat b { display: block; font-size: clamp(2rem, 6vw, 4rem); line-height: 1.1; }
+    .stat span { font-size: clamp(.8rem, 1.6vw, 1.2rem); opacity: .9; }
+    .screen .podium { max-width: 1100px; }
+    .screen .podium .name { font-size: clamp(1.2rem, 3.6vw, 3rem); }
+    .screen .podium .pts { font-size: clamp(1rem, 2.4vw, 2rem); }
+    .screen .podium .medal { font-size: clamp(3rem, 9vw, 6rem); }
+    .confetti { position: fixed; top: -30px; z-index: 50; pointer-events: none; animation: fall linear forwards; }
+    @keyframes fall { to { transform: translateY(110vh) rotate(540deg); opacity: .9; } }
+  </style>
+</head>
+<body class="screen">
+  <header class="top">
+    <img class="logo" src="/assets/logo-sunarp.png" alt="Sunarp">
+    <h1>Adivina el personaje</h1>
+    <svg class="cane" viewBox="0 0 100 150" aria-hidden="true">
+      <g fill="none">
+        <path d="M34,144 V56 A24,24 0 0 1 82,56" stroke="#d9b4b4" stroke-width="20" stroke-linecap="round"/>
+        <path d="M34,144 V56 A24,24 0 0 1 82,56" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
+        <path d="M34,138 V56 A24,24 0 0 1 82,56" stroke="#d4262c" stroke-width="16" stroke-dasharray="9 11"/>
+      </g>
+      <g>
+        <path d="M34,66 C10,52 6,80 30,76 Z" fill="#2f8f2f"/>
+        <path d="M34,66 C58,52 62,80 38,76 Z" fill="#3fae3f"/>
+        <circle cx="34" cy="70" r="6" fill="#256f25"/>
+        <path d="M30,76 L20,100 L30,94 Z M38,76 L48,100 L38,94 Z" fill="#2f8f2f"/>
+      </g>
+    </svg>
+  </header>
+  <div class="drip"></div>
+  <main id="screen"></main>
+
+  <script>
+  (() => {
+    const root = document.getElementById('screen');
+    const MEDALS = ['🥇', '🥈', '🥉'];
+    let data = null, offset = 0, lastPhase = null, lastKey = '';
+
+    const el = (tag, cls, ...kids) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      for (const k of kids.flat()) if (k != null) n.append(k);
+      return n;
+    };
+    const candy = () => { const i = el('img', 'big-candy'); i.src = '/assets/caramelo.png'; i.alt = ''; return i; };
+    const stat = (v, label) => el('div', 'stat', el('b', '', String(v)), el('span', '', label));
+    const mmss = (ms) => {
+      const s = Math.max(0, Math.ceil(ms / 1000));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    };
+
+    function confetti() {
+      const colors = ['#fdb62e', '#04aaa2', '#f24e3d', '#8bc84f', '#fff'];
+      for (let i = 0; i < 90; i++) {
+        const c = el('i', 'confetti');
+        c.style.left = Math.random() * 100 + 'vw';
+        c.style.width = 8 + Math.random() * 8 + 'px';
+        c.style.height = 12 + Math.random() * 10 + 'px';
+        c.style.background = colors[i % colors.length];
+        c.style.animationDuration = 3 + Math.random() * 4 + 's';
+        c.style.animationDelay = Math.random() * 2.5 + 's';
+        document.body.append(c);
+        setTimeout(() => c.remove(), 10000);
+      }
+    }
+
+    function draw() {
+      if (!data) return;
+      const left = data.endsAt ? data.endsAt - (Date.now() + offset) : 0;
+      const key = data.phase + '|' + data.players + '|' + data.completed + '|' + JSON.stringify(data.top3 || []) + (data.phase === 'running' ? mmss(left) : '');
+      if (key === lastKey) return;
+      lastKey = key;
+      root.replaceChildren();
+
+      if (data.phase === 'waiting') {
+        const url = data.joinUrls?.[0] || location.origin;
+        root.append(el('div', 'state',
+          candy(),
+          el('h2', '', '¡Entra y registra tu nombre!'),
+          el('div', 'join', url.replace(/^https?:\/\//, '')),
+          el('div', 'stats', stat(data.players, 'participantes registrados')),
+          el('p', '', 'Esperando a que el administrador inicie el juego…')
+        ));
+      } else if (data.phase === 'running') {
+        root.append(el('div', 'state',
+          el('h2', '', '⏳ Tiempo restante'),
+          el('div', 'countdown', mmss(left)),
+          el('div', 'stats',
+            stat(data.players, 'participantes'),
+            stat(data.completed, 'ya terminaron')
+          )
+        ));
+      } else {
+        const podium = el('div', 'podium');
+        const top = data.top3 || [];
+        for (let i = 0; i < 3; i++) {
+          const r = top[i];
+          podium.append(el('div', `place p${i + 1}${r ? '' : ' empty'}`,
+            el('div', 'who',
+              el('div', 'medal', MEDALS[i]),
+              el('div', 'name', r ? r.name : '—'),
+              el('div', 'pts', r ? `${r.score} pts` : '')
+            ),
+            el('div', 'block', String(i + 1))
+          ));
+        }
+        root.append(el('div', 'state',
+          el('h2', '', top.length ? '🏆 ¡Ganadores!' : 'El juego terminó'),
+          top.length ? podium : el('p', '', 'No hubo participantes.')
+        ));
+        if (lastPhase === 'running' && top.length) confetti();
+      }
+      lastPhase = data.phase;
+    }
+
+    async function load() {
+      try {
+        const r = await fetch('/api/public', { cache: 'no-store' });
+        data = await r.json();
+        offset = data.serverNow - Date.now();
+        draw();
+      } catch (e) { /* reintenta */ }
+    }
+    load();
+    setInterval(load, 1500);
+    setInterval(draw, 250);
+  })();
+  </script>
+</body>
+</html>

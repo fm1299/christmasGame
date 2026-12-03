@@ -1,0 +1,10 @@
+* text=auto
+# Archivos que se ejecutan en Linux: siempre LF (si no, install.sh falla tras clonar en Windows)
+*.sh text eol=lf
+Dockerfile text eol=lf
+.dockerignore text eol=lf
+deploy/adivina.service text eol=lf
+deploy/Caddyfile.template text eol=lf
+*.png binary
+*.jpeg binary
+*.jpg binary

@@ -1,0 +1,24 @@
+[Unit]
+Description=Adivina el personaje
+After=network.target
+
+[Service]
+Type=simple
+User=adivina
+Group=adivina
+WorkingDirectory=/opt/adivina/app
+# Contiene ADMIN_PASSWORD, PORT, HOST y DATA_DIR (ver /etc/adivina.env, permisos 600)
+EnvironmentFile=/etc/adivina.env
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=2
+
+# Endurecimiento: el proceso solo puede escribir en el directorio de datos
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/adivina
+
+[Install]
+WantedBy=multi-user.target

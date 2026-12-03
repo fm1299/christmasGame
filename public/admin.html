@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adivina el personaje · Administración</title>
+  <link rel="icon" href="/assets/caramelo.png">
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    main { max-width: 1000px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 8px; }
+    @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+    .card h3 { margin: 0 0 12px; color: var(--title); font-size: 1.15rem; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+    .row > div { flex: 1; min-width: 150px; }
+    .hint { font-size: .8rem; color: #7b8482; margin-top: 6px; }
+    .status { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .pill { font-weight: 800; border-radius: 999px; padding: 6px 16px; font-size: .9rem; color: #fff; }
+    .pill.waiting { background: #8a9391; } .pill.running { background: #2f9e44; } .pill.finished { background: var(--coral); }
+    .clock { font-size: 2.4rem; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+    th { text-align: left; color: #7b8482; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; }
+    td { padding: 9px 8px; border-top: 1px solid #edf0ef; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr.top1 td:first-child, tr.top2 td:first-child, tr.top3 td:first-child { font-weight: 800; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 4px; }
+    .topbar a { color: #fff; font-weight: 700; margin-right: 14px; }
+    .empty { text-align: center; color: #98a19f; padding: 22px 0; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <img class="logo" src="/assets/logo-sunarp.png" alt="Sunarp">
+    <h1>Administración</h1>
+    <svg class="cane" viewBox="0 0 100 150" aria-hidden="true">
+      <g fill="none">
+        <path d="M34,144 V56 A24,24 0 0 1 82,56" stroke="#d9b4b4" stroke-width="20" stroke-linecap="round"/>
+        <path d="M34,144 V56 A24,24 0 0 1 82,56" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
+        <path d="M34,138 V56 A24,24 0 0 1 82,56" stroke="#d4262c" stroke-width="16" stroke-dasharray="9 11"/>
+      </g>
+      <g>
+        <path d="M34,66 C10,52 6,80 30,76 Z" fill="#2f8f2f"/>
+        <path d="M34,66 C58,52 62,80 38,76 Z" fill="#3fae3f"/>
+        <circle cx="34" cy="70" r="6" fill="#256f25"/>
+        <path d="M30,76 L20,100 L30,94 Z M38,76 L48,100 L38,94 Z" fill="#2f8f2f"/>
+      </g>
+    </svg>
+  </header>
+  <div class="drip"></div>
+
+  <main>
+    <!-- Login -->
+    <section id="login" class="center-wrap card hidden">
+      <h2>Acceso administrador</h2>
+      <p class="sub">Ingresa la contraseña para controlar el juego.</p>
+      <form id="loginForm">
+        <label for="pw">Contraseña</label>
+        <input type="password" id="pw" autocomplete="current-password">
+        <button class="btn block" type="submit">Entrar</button>
+        <div class="error" id="loginErr"></div>
+      </form>
+    </section>
+
+    <!-- Panel -->
+    <section id="panel" class="hidden">
+      <div class="topbar">
+        <div><a href="/pantalla" target="_blank">📺 Abrir pantalla</a><a href="/" target="_blank">🎮 Abrir juego</a><a href="/api/admin/export.csv">⬇ Exportar resultados (Excel/CSV)</a></div>
+        <button class="btn small ghost" id="logout">Salir</button>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h3>Estado del juego</h3>
+          <div class="status">
+            <span class="pill waiting" id="phasePill">En espera</span>
+            <span class="clock" id="clock">--:--</span>
+          </div>
+          <div class="actions">
+            <button class="btn green" id="btnStart">▶ Iniciar juego</button>
+            <button class="btn red" id="btnStop">■ Finalizar ahora</button>
+            <button class="btn ghost" id="btnReset">↺ Reiniciar todo</button>
+          </div>
+          <div class="error" id="actionErr"></div>
+        </div>
+
+        <div class="card">
+          <h3>Configuración</h3>
+          <form id="cfgForm">
+            <div class="row">
+              <div>
+                <label for="qs">Segundos por pregunta</label>
+                <input type="number" id="qs" min="5" max="120" step="1">
+              </div>
+              <div>
+                <label for="sm">Duración total (minutos)</label>
+                <input type="number" id="sm" min="1" max="240" step="1">
+              </div>
+            </div>
+            <p class="hint">Cada pregunta vale 20 pts y baja de forma lineal hasta 1 pt al agotarse el tiempo de la pregunta. Al cumplirse la duración total se cierra el juego y se calculan los ganadores.</p>
+            <button class="btn" id="btnSave" type="submit" style="margin-top:12px">Guardar</button>
+            <div class="error" id="cfgErr"></div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px">
+        <h3>Participantes (<span id="count">0</span>)</h3>
+        <table>
+          <thead><tr><th>#</th><th>Nombre</th><th class="num">Puntos</th><th class="num">Tiempo</th><th class="num">Respondidas</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty hidden" id="none">Aún no hay participantes registrados.</div>
+      </div>
+    </section>
+  </main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let st = null, offset = 0, pollId = null, cfgDirty = false;
+
+  async function api(url, opts = {}) {
+    const res = await fetch(url, {
+      credentials: 'same-origin',
+      ...opts,
+      headers: opts.body ? { 'Content-Type': 'application/json' } : undefined,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(data.error || 'Error'), { status: res.status });
+    return data;
+  }
+
+  const mmss = (ms) => {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  };
+  const PHASE = { waiting: 'En espera', running: 'En curso', finished: 'Finalizado' };
+
+  function show(logged) {
+    $('login').classList.toggle('hidden', logged);
+    $('panel').classList.toggle('hidden', !logged);
+  }
+
+  function apply(s) {
+    st = s;
+    offset = s.serverNow - Date.now();
+    show(true);
+    const pill = $('phasePill');
+    pill.className = 'pill ' + s.phase;
+    pill.textContent = PHASE[s.phase];
+    $('btnStart').disabled = s.phase !== 'waiting';
+    $('btnStop').disabled = s.phase !== 'running';
+    for (const id of ['qs', 'sm', 'btnSave']) $(id).disabled = s.phase === 'running';
+    if (!cfgDirty) { $('qs').value = s.questionSeconds; $('sm').value = s.sessionMinutes; }
+    $('count').textContent = s.players.length;
+    $('none').classList.toggle('hidden', s.players.length > 0);
+
+    const rows = $('rows');
+    rows.replaceChildren();
+    for (const p of s.players) {
+      const tr = document.createElement('tr');
+      if (p.rank <= 3) tr.className = 'top' + p.rank;
+      const cells = [
+        ['', p.rank <= 3 ? ['🥇', '🥈', '🥉'][p.rank - 1] : String(p.rank)],
+        ['', p.name],
+        ['num', String(p.score)],
+        ['num', (p.timeMs / 1000).toFixed(1) + ' s'],
+        ['num', `${p.answered}/${s.total}`],
+      ];
+      for (const [cls, text] of cells) {
+        const td = document.createElement('td'); td.className = cls; td.textContent = text; tr.append(td);
+      }
+      const td = document.createElement('td'); td.className = 'num';
+      const b = document.createElement('button');
+      b.className = 'btn small ghost'; b.textContent = 'Eliminar';
+      b.onclick = async () => {
+        if (!confirm(`¿Eliminar a "${p.name}"? Podrá volver a registrarse.`)) return;
+        apply(await api(`/api/admin/players/${p.id}`, { method: 'DELETE' }));
+      };
+      td.append(b); tr.append(td); rows.append(tr);
+    }
+  }
+
+  function tickClock() {
+    if (!st) return;
+    const now = Date.now() + offset;
+    if (st.phase === 'running') $('clock').textContent = mmss(st.endsAt - now);
+    else if (st.phase === 'waiting') $('clock').textContent = mmss(st.sessionMinutes * 60000);
+    else $('clock').textContent = '00:00';
+  }
+
+  async function load() {
+    try { apply(await api('/api/admin/state')); }
+    catch (e) { if (e.status === 401) { show(false); } }
+  }
+
+  async function act(url, errId, confirmMsg) {
+    if (confirmMsg && !confirm(confirmMsg)) return;
+    $(errId).textContent = '';
+    try { apply(await api(url, { method: 'POST', body: {} })); }
+    catch (e) { $(errId).textContent = e.message; }
+  }
+
+  $('loginForm').onsubmit = async (e) => {
+    e.preventDefault();
+    $('loginErr').textContent = '';
+    try { await api('/api/admin/login', { method: 'POST', body: { password: $('pw').value } }); $('pw').value = ''; await load(); }
+    catch (ex) { $('loginErr').textContent = ex.message; }
+  };
+  $('logout').onclick = async () => { await api('/api/admin/logout', { method: 'POST', body: {} }); show(false); };
+  $('btnStart').onclick = async () => {
+    if (cfgDirty) { // guarda primero lo que esté escrito en la configuración
+      $('actionErr').textContent = '';
+      try {
+        apply(await api('/api/admin/config', { method: 'POST', body: { questionSeconds: Number($('qs').value), sessionMinutes: Number($('sm').value) } }));
+        cfgDirty = false;
+      } catch (ex) { $('actionErr').textContent = ex.message; return; }
+    }
+    act('/api/admin/start', 'actionErr',
+      `¿Iniciar el juego ahora?\nDuración total: ${st.sessionMinutes} min · ${st.questionSeconds} s por pregunta.`);
+  };
+  $('btnStop').onclick = () => act('/api/admin/stop', 'actionErr', '¿Finalizar ahora y calcular los ganadores?');
+  $('btnReset').onclick = () => act('/api/admin/reset', 'actionErr', 'Se borrarán TODOS los participantes y resultados. ¿Continuar?');
+  ['qs', 'sm'].forEach((id) => $(id).addEventListener('input', () => (cfgDirty = true)));
+  $('cfgForm').onsubmit = async (e) => {
+    e.preventDefault();
+    $('cfgErr').textContent = '';
+    try {
+      const s = await api('/api/admin/config', { method: 'POST', body: { questionSeconds: Number($('qs').value), sessionMinutes: Number($('sm').value) } });
+      cfgDirty = false; apply(s);
+    } catch (ex) { $('cfgErr').textContent = ex.message; }
+  };
+
+  load();
+  pollId = setInterval(load, 2000);
+  setInterval(tickClock, 250);
+})();
+</script>
+</body>
+</html>
