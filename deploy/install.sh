@@ -118,13 +118,15 @@ if [ -n "${ADMIN_PASSWORD:-}" ] || [ ! -f "$ENV_FILE" ]; then
     GENERATED_PW="$PW"
   fi
   case "$PW" in *\"*|*\\*|*\$*|*\`*) echo "ADMIN_PASSWORD no debe contener \" \\ \$ ni \`" >&2; exit 1;; esac
-  umask 077
-  cat > "$ENV_FILE" <<EOF
+  # umask solo dentro del subshell: si no, el resto de archivos (p. ej. el Caddyfile) quedarían ilegibles
+  ( umask 077
+    cat > "$ENV_FILE" <<EOF
 ADMIN_PASSWORD="$PW"
 PORT=3000
 HOST=127.0.0.1
 DATA_DIR=$DATA_DIR
 EOF
+  )
   chmod 600 "$ENV_FILE"
 fi
 
@@ -152,6 +154,7 @@ if [ -n "${DOMAIN:-}" ] || [ ! -f "$CADDYFILE" ] || ! grep -q reverse_proxy "$CA
   fi
   sed "s/__DOMAIN__/$HOSTNAME_/" "$APP_DIR/deploy/Caddyfile.template" > "$CADDYFILE"
 fi
+chmod 644 "$CADDYFILE" # Caddy corre como usuario "caddy" y debe poder leerlo
 
 # SELinux (Oracle Linux/RHEL): etiquetar correctamente lo que se copió/creó
 if command -v restorecon >/dev/null 2>&1; then
