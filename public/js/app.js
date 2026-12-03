@@ -1,6 +1,9 @@
 'use strict';
 (() => {
   const app = document.getElementById('app');
+  // Cada pregunta usa un tema de color distinto (rotan en este orden). Los colores están definidos en style.css
+  const THEMES = ['red', 'green', 'navy'];
+  const setTheme = (name) => { document.body.dataset.theme = name; };
   const MEDALS = ['🥇', '🥈', '🥉'];
 
   let state = null;
@@ -68,6 +71,7 @@
   function render() {
     stopTimers();
     app.replaceChildren();
+    setTheme('red'); // registro, espera y resultados usan el rojo de la marca; viewQuestion cambia el tema por pregunta
     if (!state.player) {
       return state.phase === 'finished' ? viewClosed() : viewRegister();
     }
@@ -194,6 +198,7 @@
 
   function viewQuestion() {
     const q = state.question;
+    setTheme(THEMES[q.index % THEMES.length]);
     const limitMs = q.limitMs;
     const deadline = performance.now() + q.remainingMs;
     const endsAtLocal = state.endsAt ? state.endsAt - clockOffset : Infinity;

@@ -1,7 +1,9 @@
 :root {
-  --red: #a60b0b;
-  --red-dark: #8c0808;
+  /* Tema por defecto: rojo (diapositiva original). Cada pregunta rota de tema con body[data-theme] */
+  --bg: #a60b0b;
   --title: #b01520;
+  --o1: #04aaa2; --o2: #f24e3d; --o3: #fdb62e; --o4: #8bc84f; /* colores de las 4 opciones */
+  --bar-ok: #8bc84f; --bar-warn: #fdb62e; --bar-danger: #ffffff; /* barra de tiempo */
   --teal: #04aaa2;
   --coral: #f24e3d;
   --yellow: #fdb62e;
@@ -11,13 +13,27 @@
   --snow-extra: clamp(14px, 3vw, 48px); /* espacio extra bajo el borde nevado: la nieve cae hasta aquí y el contenido empieza justo después */
 }
 
+body[data-theme="green"] {
+  --bg: #0d5a39;
+  --title: #12663f;
+  --o1: #f0503f; --o2: #fdb62e; --o3: #2e9bda; --o4: #d9407a;
+  --bar-ok: #ffe08a; --bar-warn: #fdb62e; --bar-danger: #f0503f;
+}
+body[data-theme="navy"] {
+  --bg: #14306b;
+  --title: #1c3f8c;
+  --o1: #04aaa2; --o2: #f24e3d; --o3: #fdb62e; --o4: #8bc84f;
+  --bar-ok: #8bc84f; --bar-warn: #fdb62e; --bar-danger: #ffffff;
+}
+
 * { box-sizing: border-box; }
 
 html, body { margin: 0; min-height: 100%; }
 
 body {
   font-family: Montserrat, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-  background: var(--red);
+  background: var(--bg);
+  transition: background-color 0.7s ease;
   color: #fff;
   -webkit-font-smoothing: antialiased;
   display: flex;
@@ -44,6 +60,7 @@ body {
   flex: 1;
   text-align: center;
   color: var(--title);
+  transition: color 0.7s ease;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.01em;
@@ -173,12 +190,12 @@ input:focus { border-color: var(--teal); box-shadow: 0 0 0 4px rgba(4, 170, 162,
   display: block;
   height: 100%;
   width: 100%;
-  background: var(--green);
+  background: var(--bar-ok);
   border-radius: 999px;
   transition: background 0.3s;
 }
-.timer.warn > i { background: var(--yellow); }
-.timer.danger > i { background: #fff; }
+.timer.warn > i { background: var(--bar-warn); }
+.timer.danger > i { background: var(--bar-danger); }
 
 .emoji-pill {
   background: #fff;
@@ -224,10 +241,10 @@ input:focus { border-color: var(--teal); box-shadow: 0 0 0 4px rgba(4, 170, 162,
   background: url('/assets/caramelo.png') center / contain no-repeat;
   filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3));
 }
-.option:nth-child(1) { background: var(--teal); }
-.option:nth-child(2) { background: var(--coral); }
-.option:nth-child(3) { background: var(--yellow); }
-.option:nth-child(4) { background: var(--green); }
+.option:nth-child(1) { background: var(--o1); }
+.option:nth-child(2) { background: var(--o2); }
+.option:nth-child(3) { background: var(--o3); }
+.option:nth-child(4) { background: var(--o4); }
 .option:hover:not(:disabled) { transform: translateY(-3px); filter: brightness(1.07); }
 .option:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2); }
 .option:disabled { cursor: default; }
