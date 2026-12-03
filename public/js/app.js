@@ -194,6 +194,14 @@
         el('p', { text: '¡Gracias por participar y felices fiestas! 🎄' })
       )
     );
+    // Si el admin reinicia el juego, este teléfono vuelve solo al registro.
+    // (Solo se vuelve a dibujar si algo cambió, para no repetir la animación del podio.)
+    pollId = setInterval(async () => {
+      try {
+        const s = await api('/api/me');
+        if (!s.player || s.phase !== 'finished') setState(s);
+      } catch (e) { /* sin red: reintenta */ }
+    }, 5000);
   }
 
   function viewQuestion() {
