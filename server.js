@@ -190,10 +190,11 @@ function stateFor(player) {
 
   state.player = {
     name: player.name,
-    score: player.total_score,
     answered: player.current_q,
     completed: player.current_q >= TOTAL,
   };
+  // El puntaje solo se revela cuando termina el tiempo total (ni siquiera viaja por la red antes)
+  if (phase === 'finished') state.player.score = player.total_score;
 
   if (phase === 'finished') {
     const board = leaderboard();
@@ -272,8 +273,8 @@ app.post('/api/answer', (req, res) => {
   const points = correct ? Math.max(1, Math.ceil(POINTS_PER_QUESTION * (1 - effective / limitMs))) : 0;
 
   recordAnswer(player, timedOut ? null : chosen, correct, points, effective);
-  const updated = getPlayerById(player.id);
-  res.json({ correct, timedOut, points, correctIndex: question.answer, score: updated.total_score });
+  // Sin puntos ni total: el puntaje se muestra solo al final del juego
+  res.json({ correct, timedOut, correctIndex: question.answer });
 });
 
 // ---- Pantalla pública ----

@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/css/style.css">
   <style>
     .screen main { max-width: 1400px; }
-    .countdown { font-size: clamp(4rem, 18vw, 12rem); font-weight: 800; line-height: 1; margin: 10px 0; font-variant-numeric: tabular-nums; }
+    .countdown { font-size: clamp(3.5rem, 13vw, 9rem); font-weight: 800; line-height: 1; margin: 10px 0; font-variant-numeric: tabular-nums; }
     .join { display: inline-block; background: #fff; color: var(--title); font-weight: 800; border-radius: 16px; padding: 12px 28px; font-size: clamp(1.4rem, 4vw, 3rem); margin-top: 10px; }
     .stats { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; margin-top: 26px; }
     .stat { background: rgba(255,255,255,.14); border-radius: 18px; padding: 14px 30px; min-width: 190px; }
@@ -85,12 +85,16 @@
       lastKey = key;
       root.replaceChildren();
 
+      // En el servidor en la nube, la pantalla se abre con el dominio público: ese es el que deben usar los jugadores.
+      // Solo en pruebas locales (localhost) se muestra la IP de la red local.
+      const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+      const joinUrl = (isLocal && data.joinUrls?.[0] ? data.joinUrls[0] : location.origin).replace(/^https?:\/\//, '');
+
       if (data.phase === 'waiting') {
-        const url = data.joinUrls?.[0] || location.origin;
         root.append(el('div', 'state',
           candy(),
           el('h2', '', '¡Entra y registra tu nombre!'),
-          el('div', 'join', url.replace(/^https?:\/\//, '')),
+          el('div', 'join', joinUrl),
           el('div', 'stats', stat(data.players, 'participantes registrados')),
           el('p', '', 'Esperando a que el administrador inicie el juego…')
         ));
@@ -101,7 +105,9 @@
           el('div', 'stats',
             stat(data.players, 'participantes'),
             stat(data.completed, 'ya terminaron')
-          )
+          ),
+          el('p', '', '¿Aún no juegas? Todavía puedes entrar:'),
+          el('div', 'join', joinUrl)
         ));
       } else {
         const podium = el('div', 'podium');

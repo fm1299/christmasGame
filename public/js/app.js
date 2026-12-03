@@ -34,6 +34,11 @@
     return data;
   }
 
+  const mmss = (ms) => {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  };
+
   const stopTimers = () => {
     clearInterval(timerId);
     clearInterval(pollId);
@@ -79,6 +84,16 @@
       placeholder: 'Nombre y apellido',
     });
     const btn = el('button', { class: 'btn block', type: 'submit', text: '¡Comenzar!' });
+
+    // Si el juego ya está en curso, avisar cuánto tiempo queda para participar
+    let late = null;
+    if (state.phase === 'running' && state.endsAt) {
+      const left = state.endsAt - (Date.now() + clockOffset);
+      const needed = state.total * state.questionSeconds * 1000;
+      late = el('p', { class: 'sub', style: 'color:#b01520;font-weight:700' },
+        `El juego ya está en curso: quedan ${mmss(left)} para participar.` +
+          (left < needed ? ' Es posible que no alcances a responder todas las preguntas.' : ''));
+    }
     const form = el(
       'form',
       {
@@ -103,6 +118,7 @@
       el('div', { class: 'center-wrap card' },
         el('h2', { text: '¿Listo para jugar? 🎄' }),
         el('p', { class: 'sub', text: `Adivina ${state.total} personajes navideños. Mientras más rápido respondas, más puntos ganas (hasta ${state.pointsPerQuestion} por pregunta). Solo puedes jugar una vez.` }),
+        late,
         form
       )
     );
@@ -133,14 +149,19 @@
   }
 
   function viewDone() {
+    const left = el('div', { class: 'score-badge' });
     app.append(
       el('div', { class: 'state' },
         el('div', { style: 'font-size:4rem', text: '🎁' }),
         el('h2', { text: '¡Terminaste!' }),
-        el('div', { class: 'score-badge', text: `${state.player.score} pts` }),
-        el('p', { text: 'Espera a que termine el tiempo para conocer a los ganadores.' })
+        el('p', { text: 'Tus respuestas quedaron registradas. Los resultados se mostrarán cuando termine el tiempo del juego para todos.' }),
+        el('p', { text: 'Resultados en:' }),
+        left
       )
     );
+    const tick = () => { left.textContent = mmss(state.endsAt - (Date.now() + clockOffset)); };
+    tick();
+    timerId = setInterval(tick, 500);
     poll(2500);
   }
 
@@ -196,7 +217,6 @@
         ),
         el('div', { class: 'chips' },
           el('span', { class: 'chip', text: `Pregunta ${q.index + 1}/${state.total}` }),
-          el('span', { class: 'chip' }, 'Total: ', el('b', { text: `${state.player.score} pts` })),
           ptsChip,
           secChip
         )
@@ -234,10 +254,7 @@
           else b.classList.add('dim');
         });
         feedback.replaceChildren(
-          r.correct
-            ? el('span', { text: `¡Correcto! +${r.points} pts` })
-            : el('span', { text: r.timedOut && option === null ? '⏰ ¡Se acabó el tiempo!' : 'Respuesta incorrecta' }),
-          el('small', { text: `Total: ${r.score} pts` })
+          el('span', { text: r.correct ? '¡Correcto! 🎉' : r.timedOut && option === null ? '⏰ ¡Se acabó el tiempo!' : 'Respuesta incorrecta' })
         );
         busy = false;
         setTimeout(refresh, 2200);
