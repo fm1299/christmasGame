@@ -75,7 +75,7 @@ fi
 say "Desplegando la aplicación"
 rm -rf "${APP_DIR:?}"/*
 cp -a "$SRC"/. "$APP_DIR"/
-rm -rf "$APP_DIR/node_modules" "$APP_DIR/data"
+rm -rf "$APP_DIR/node_modules" "$APP_DIR/data" "$APP_DIR/.git" "$APP_DIR"/*.jpeg "$APP_DIR/logo dunarp.png"
 ( cd "$APP_DIR" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund )
 chown -R adivina:adivina /opt/adivina "$DATA_DIR"
 
