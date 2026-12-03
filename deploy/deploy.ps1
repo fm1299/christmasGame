@@ -4,16 +4,16 @@
 
 .EXAMPLE
   # Primera vez, con dominio propio:
-  .\deploy\deploy.ps1 -Server ubuntu@129.146.1.2 -Key C:\keys\oci.key -Domain juego.miempresa.com -AdminPassword 'MiClaveSegura1'
+  .\deploy\deploy.ps1 -Server opc@129.146.1.2 -Key C:\keys\oci.key -Domain juego.miempresa.com -AdminPassword 'MiClaveSegura1'
 
   # Primera vez, sin dominio (usa 129-146-1-2.sslip.io y genera la clave de admin):
-  .\deploy\deploy.ps1 -Server ubuntu@129.146.1.2 -Key C:\keys\oci.key
+  .\deploy\deploy.ps1 -Server opc@129.146.1.2 -Key C:\keys\oci.key
 
   # Actualizaciones posteriores (solo código; conserva dominio, clave y datos):
-  .\deploy\deploy.ps1 -Server ubuntu@129.146.1.2 -Key C:\keys\oci.key
+  .\deploy\deploy.ps1 -Server opc@129.146.1.2 -Key C:\keys\oci.key
 #>
 param(
-  [Parameter(Mandatory)][string]$Server,   # usuario@ip, p. ej. ubuntu@129.146.1.2
+  [Parameter(Mandatory)][string]$Server,   # usuario@ip, p. ej. opc@129.146.1.2
   [string]$Key = '',                       # ruta a la llave privada SSH
   [string]$Domain = '',
   [string]$AdminPassword = ''

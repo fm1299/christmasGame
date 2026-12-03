@@ -1,7 +1,7 @@
 # Despliegue en Oracle Cloud (OCI)
 
 ## 1. Crear la VM
-- Compute → Instances → Create. Imagen **Ubuntu 24.04**, forma `VM.Standard.E2.1.Micro` o `VM.Standard.A1.Flex` (1 OCPU, 2–6 GB).
+- Compute → Instances → Create. Imagen **Oracle Linux 8/9** (usuario SSH `opc`) o Ubuntu 24.04 (usuario `ubuntu`), forma `VM.Standard.E2.1.Micro` o `VM.Standard.A1.Flex` (1 OCPU, 2–6 GB).
 - Asigna IP pública y descarga la llave SSH.
 - **Recomendado:** convierte la IP en *Reserved Public IP* (Networking → IP management) para que no cambie si recreas la VM.
 
@@ -12,10 +12,10 @@ VCN → Subnet → Security List → *Add Ingress Rules*: TCP **80** y **443**, 
 ## 3. Desplegar (desde tu PC con Windows)
 ```powershell
 # Con dominio propio (ver sección 4):
-.\deploy\deploy.ps1 -Server ubuntu@IP_PUBLICA -Key C:\ruta\llave.key -Domain juego.tuempresa.com -AdminPassword 'ClaveSegura123'
+.\deploy\deploy.ps1 -Server opc@IP_PUBLICA -Key C:\ruta\llave.key -Domain juego.tuempresa.com -AdminPassword 'ClaveSegura123'
 
 # Sin dominio: usa IP-con-guiones.sslip.io y genera la clave de admin (se imprime una vez)
-.\deploy\deploy.ps1 -Server ubuntu@IP_PUBLICA -Key C:\ruta\llave.key
+.\deploy\deploy.ps1 -Server opc@IP_PUBLICA -Key C:\ruta\llave.key
 ```
 El script empaqueta el proyecto, lo sube por `scp` y ejecuta `deploy/install.sh` en el servidor, que instala Node 24 y Caddy,
 crea el servicio `adivina` (systemd) y configura HTTPS. **Repetir el mismo comando actualiza el código** y conserva
@@ -34,7 +34,7 @@ Si cambias de dominio: vuelve a ejecutar `deploy.ps1` con el nuevo `-Domain`.
 
 ## 5. Operación
 ```bash
-ssh -i llave.key ubuntu@IP
+ssh -i llave.key opc@IP
 sudo systemctl status adivina          # estado
 sudo journalctl -u adivina -f          # logs en vivo
 sudo systemctl restart adivina

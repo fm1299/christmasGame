@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Instala/actualiza "Adivina el personaje" en un servidor Ubuntu/Debian (probado para Oracle Cloud).
+# Instala/actualiza "Adivina el personaje" en un servidor Linux.
+# Soporta Oracle Linux / RHEL / Rocky / Alma (dnf) y Ubuntu / Debian (apt).
 # Se ejecuta EN EL SERVIDOR, como root, desde el árbol del proyecto:
 #
-#   sudo DOMAIN=juego.midominio.com ADMIN_PASSWORD='clave' bash deploy/install.sh
+#   sudo env DOMAIN=juego.midominio.com ADMIN_PASSWORD='clave' bash deploy/install.sh
 #
 # Es idempotente: la primera vez provisiona todo; las siguientes solo actualiza el código.
 #   DOMAIN          (opcional) dominio para HTTPS. Si falta y es la 1ª vez, usa <ip>.sslip.io
@@ -20,39 +21,95 @@ export DEBIAN_FRONTEND=noninteractive
 
 say() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
 
-# ── 1. Node.js 24 (node:sqlite integrado, sin flags) ─────────────────────────
+if command -v dnf >/dev/null 2>&1; then PM=dnf
+elif command -v yum >/dev/null 2>&1; then PM=yum
+elif command -v apt-get >/dev/null 2>&1; then PM=apt
+else echo "Gestor de paquetes no soportado (se esperaba dnf, yum o apt)." >&2; exit 1; fi
+say "Sistema detectado: gestor de paquetes = $PM"
+
+pkg_install() {
+  if [ "$PM" = apt ]; then apt-get install -y "$@"; else "$PM" install -y "$@"; fi
+}
+
+# ── 1. Herramientas base ─────────────────────────────────────────────────────
+if [ "$PM" = apt ]; then apt-get update -y; fi
+# Solo lo que falte (en Oracle Linux 9 "curl-minimal" ya cubre a curl y instalar "curl" daría conflicto)
+for tool in curl tar openssl; do
+  command -v "$tool" >/dev/null 2>&1 || pkg_install "$tool"
+done
+
+# ── 2. Node.js 24 (node:sqlite integrado, sin flags) ─────────────────────────
 node_major() { command -v node >/dev/null 2>&1 && node -p 'process.versions.node.split(".")[0]' || echo 0; }
 if [ "$(node_major)" -lt 24 ]; then
   say "Instalando Node.js 24"
-  apt-get update -y
-  apt-get install -y curl ca-certificates gnupg
-  curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
-  apt-get install -y nodejs
+  if [ "$PM" = apt ]; then
+    curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
+  else
+    # En Oracle Linux 8 el módulo "nodejs" del repositorio puede tapar a NodeSource
+    "$PM" module disable -y nodejs >/dev/null 2>&1 || true
+    curl -fsSL https://rpm.nodesource.com/setup_24.x | bash -
+  fi
+  pkg_install nodejs
 fi
+[ "$(node_major)" -ge 24 ] || { echo "No se pudo instalar Node 24 (versión actual: $(node -v 2>/dev/null || echo ninguna))." >&2; exit 1; }
 
-# ── 2. Caddy (proxy inverso con HTTPS automático) ────────────────────────────
+# ── 3. Caddy (proxy inverso con HTTPS automático) ────────────────────────────
+# Se usa el binario oficial: funciona igual en Oracle Linux y Ubuntu, sin repos adicionales.
 if ! command -v caddy >/dev/null 2>&1; then
   say "Instalando Caddy"
-  apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl gpg
-  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
-  apt-get update -y
-  apt-get install -y caddy
-fi
+  case "$(uname -m)" in
+    x86_64) CADDY_ARCH=amd64 ;;
+    aarch64|arm64) CADDY_ARCH=arm64 ;;
+    *) echo "Arquitectura no soportada: $(uname -m)" >&2; exit 1 ;;
+  esac
+  curl -fsSL "https://caddyserver.com/api/download?os=linux&arch=$CADDY_ARCH" -o /usr/bin/caddy
+  chmod 755 /usr/bin/caddy
+  caddy version
+  id caddy >/dev/null 2>&1 || useradd --system --home-dir /var/lib/caddy --create-home --shell /usr/sbin/nologin caddy
+  mkdir -p /etc/caddy
+  cat > /etc/systemd/system/caddy.service <<'EOF'
+[Unit]
+Description=Caddy
+After=network.target network-online.target
+Requires=network-online.target
 
-# ── 3. Firewall del sistema operativo (las imágenes de Oracle bloquean todo salvo SSH) ──
-if command -v iptables >/dev/null 2>&1; then
+[Service]
+Type=notify
+User=caddy
+Group=caddy
+ExecStart=/usr/bin/caddy run --environ --config /etc/caddy/Caddyfile
+ExecReload=/usr/bin/caddy reload --config /etc/caddy/Caddyfile --force
+TimeoutStopSec=5s
+LimitNOFILE=1048576
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload
+fi
+mkdir -p /etc/caddy
+
+# ── 4. Firewall del sistema operativo (las imágenes de Oracle solo dejan SSH) ─
+if systemctl is-active --quiet firewalld 2>/dev/null; then
+  firewall-cmd --permanent --add-service=http --add-service=https >/dev/null
+  firewall-cmd --reload >/dev/null
+elif command -v iptables >/dev/null 2>&1; then
   for port in 80 443; do
     iptables -C INPUT -p tcp --dport "$port" -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p tcp --dport "$port" -j ACCEPT
   done
-  if command -v netfilter-persistent >/dev/null 2>&1; then netfilter-persistent save >/dev/null; fi
+  if command -v netfilter-persistent >/dev/null 2>&1; then netfilter-persistent save >/dev/null
+  elif [ -f /etc/sysconfig/iptables ]; then iptables-save > /etc/sysconfig/iptables; fi
 fi
 
-# ── 4. Usuario y carpetas ────────────────────────────────────────────────────
+# ── 5. Usuario y carpetas ────────────────────────────────────────────────────
 id adivina >/dev/null 2>&1 || useradd --system --home-dir /opt/adivina --shell /usr/sbin/nologin adivina
 mkdir -p "$APP_DIR" "$DATA_DIR"
 
-# ── 5. Variables de entorno (/etc/adivina.env) ───────────────────────────────
+# ── 6. Variables de entorno (/etc/adivina.env) ───────────────────────────────
 GENERATED_PW=""
 if [ -n "${ADMIN_PASSWORD:-}" ] || [ ! -f "$ENV_FILE" ]; then
   PW="${ADMIN_PASSWORD:-}"
@@ -71,7 +128,7 @@ EOF
   chmod 600 "$ENV_FILE"
 fi
 
-# ── 6. Código de la aplicación ───────────────────────────────────────────────
+# ── 7. Código de la aplicación ───────────────────────────────────────────────
 say "Desplegando la aplicación"
 rm -rf "${APP_DIR:?}"/*
 cp -a "$SRC"/. "$APP_DIR"/
@@ -79,13 +136,13 @@ rm -rf "$APP_DIR/node_modules" "$APP_DIR/data" "$APP_DIR/.git" "$APP_DIR"/*.jpeg
 ( cd "$APP_DIR" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund )
 chown -R adivina:adivina /opt/adivina "$DATA_DIR"
 
-# ── 7. Servicio systemd ──────────────────────────────────────────────────────
+# ── 8. Servicio systemd ──────────────────────────────────────────────────────
 install -m 644 "$APP_DIR/deploy/adivina.service" /etc/systemd/system/adivina.service
 systemctl daemon-reload
 systemctl enable adivina >/dev/null
 systemctl restart adivina
 
-# ── 8. Caddy / dominio ───────────────────────────────────────────────────────
+# ── 9. Caddy / dominio ───────────────────────────────────────────────────────
 if [ -n "${DOMAIN:-}" ] || [ ! -f "$CADDYFILE" ] || ! grep -q reverse_proxy "$CADDYFILE"; then
   HOSTNAME_="${DOMAIN:-}"
   if [ -z "$HOSTNAME_" ]; then
@@ -95,10 +152,16 @@ if [ -n "${DOMAIN:-}" ] || [ ! -f "$CADDYFILE" ] || ! grep -q reverse_proxy "$CA
   fi
   sed "s/__DOMAIN__/$HOSTNAME_/" "$APP_DIR/deploy/Caddyfile.template" > "$CADDYFILE"
 fi
+
+# SELinux (Oracle Linux/RHEL): etiquetar correctamente lo que se copió/creó
+if command -v restorecon >/dev/null 2>&1; then
+  restorecon -R /opt/adivina "$DATA_DIR" /etc/caddy /etc/adivina.env /etc/systemd/system 2>/dev/null || true
+fi
+
 systemctl enable caddy >/dev/null
 systemctl restart caddy
 
-# ── 9. Verificación ──────────────────────────────────────────────────────────
+# ── 10. Verificación ─────────────────────────────────────────────────────────
 sleep 2
 if curl -fsS http://127.0.0.1:3000/api/public >/dev/null; then
   say "Aplicación en marcha"
@@ -106,6 +169,7 @@ else
   echo "La aplicación no responde. Revisa: journalctl -u adivina -n 50 --no-pager" >&2
   exit 1
 fi
+systemctl is-active --quiet caddy || { echo "Caddy no arrancó. Revisa: journalctl -u caddy -n 50 --no-pager" >&2; exit 1; }
 
 SITE="$(awk 'NR==1{print $1}' "$CADDYFILE")"
 echo
