@@ -139,19 +139,41 @@ const leaderboard = () => {
   return rows.sort((a, b) => b.score - a.score || effective(a) - effective(b) || a.id - b.id);
 };
 
-const recordAnswer = (player, option, correct, points, timeMs) =>
+// Orden de preguntas de cada jugador: aleatorio, pero estable (recargar muestra la misma pregunta) y que otros no pueden predecir.
+// Se deriva del token secreto de su cookie. Las preguntas que ya respondió van siempre primero, en el orden en que las respondió
+// (así un jugador que ya iba a la mitad cuando se actualizó el servidor nunca recibe una pregunta repetida).
+const shuffledFor = (token) => {
+  const bytes = crypto.createHash('sha256').update(token).digest();
+  const order = QUESTIONS.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = bytes[i] % (i + 1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+};
+const questionOrder = (player) => {
+  const answered = db
+    .prepare('SELECT q_index FROM answers WHERE player_id = ? ORDER BY rowid')
+    .all(player.id)
+    .map((r) => r.q_index);
+  return [...answered, ...shuffledFor(player.token).filter((id) => !answered.includes(id))];
+};
+
+// qid = id de la pregunta (posición en questions.js); player.current_q = cuántas lleva respondidas (su paso actual)
+const recordAnswer = (player, qid, option, correct, points, timeMs) =>
   tx(() => {
     db.prepare(
       'INSERT INTO answers(player_id,q_index,option,correct,points,time_ms) VALUES(?,?,?,?,?,?)'
-    ).run(player.id, player.current_q, option, correct ? 1 : 0, points, timeMs);
+    ).run(player.id, qid, option, correct ? 1 : 0, points, timeMs);
     db.prepare(
       `UPDATE players SET current_q = current_q + 1, q_started_at = NULL,
               total_score = total_score + ?, total_time_ms = total_time_ms + ? WHERE id = ?`
     ).run(points, timeMs, player.id);
   });
 
-const publicQuestion = (index, remainingMs, limitMs) => {
-  const q = QUESTIONS[index];
+// index = paso del jugador (1ª, 2ª… pregunta que ve), no el id interno de la pregunta
+const publicQuestion = (index, qid, remainingMs, limitMs) => {
+  const q = QUESTIONS[qid];
   return { index, clue: q.clue, emojis: q.emojis, options: q.options, remainingMs, limitMs };
 };
 
@@ -175,7 +197,7 @@ function stateFor(player) {
   if (phase === 'running' && player.current_q < TOTAL) {
     // Si el jugador se fue/recargó y se le acabó el tiempo, se registra como "sin respuesta".
     if (player.q_started_at && now - player.q_started_at > limitMs + GRACE_MS) {
-      recordAnswer(player, null, false, 0, limitMs);
+      recordAnswer(player, questionOrder(player)[player.current_q], null, false, 0, limitMs);
       player = getPlayerById(player.id);
     }
     if (player.current_q < TOTAL) {
@@ -184,7 +206,7 @@ function stateFor(player) {
         player.q_started_at = now;
       }
       const remaining = Math.max(0, limitMs - (now - player.q_started_at));
-      state.question = publicQuestion(player.current_q, remaining, limitMs);
+      state.question = publicQuestion(player.current_q, questionOrder(player)[player.current_q], remaining, limitMs);
     }
   }
 
@@ -261,7 +283,8 @@ app.post('/api/answer', (req, res) => {
   if (player.current_q >= TOTAL || q !== player.current_q || !player.q_started_at)
     return conflict('Esa pregunta ya no está disponible.');
 
-  const question = QUESTIONS[q];
+  const qid = questionOrder(player)[q];
+  const question = QUESTIONS[qid];
   const limitMs = s.questionSeconds * 1000;
   const elapsed = now - player.q_started_at;
   const chosen = Number.isInteger(option) && option >= 0 && option < question.options.length ? option : null;
@@ -272,7 +295,7 @@ app.post('/api/answer', (req, res) => {
   const effective = Math.min(elapsed, limitMs);
   const points = correct ? Math.max(1, Math.ceil(POINTS_PER_QUESTION * (1 - effective / limitMs))) : 0;
 
-  recordAnswer(player, timedOut ? null : chosen, correct, points, effective);
+  recordAnswer(player, qid, timedOut ? null : chosen, correct, points, effective);
   // Sin puntos ni total: el puntaje se muestra solo al final del juego
   res.json({ correct, timedOut, correctIndex: question.answer });
 });
@@ -399,7 +422,7 @@ app.get('/api/admin/export.csv', requireAdmin, (req, res) => {
     return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
   };
   const perQ = db.prepare('SELECT q_index, points FROM answers WHERE player_id = ?');
-  const head = ['Puesto', 'Nombre', 'Puntos', 'Tiempo total (s)', 'Preguntas respondidas', ...QUESTIONS.map((_, i) => `P${i + 1}`)];
+  const head = ['Puesto', 'Nombre', 'Puntos', 'Tiempo total (s)', 'Preguntas respondidas', ...QUESTIONS.map((q, i) => `P${i + 1} ${q.options[q.answer]}`)]; // columnas por pregunta (no por orden en que se vieron)
   const rows = leaderboard().map((r, i) => {
     const pts = Array(TOTAL).fill('');
     for (const a of perQ.all(r.id)) pts[a.q_index] = a.points;
