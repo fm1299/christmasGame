@@ -1,0 +1,145 @@
+/* Intro navideña: puertas que se abren y revelan el logo de Sunarp.
+   Línea de tiempo: 0–0.8 s corona aparece · 1.0 s corona se desvanece · 1.2–2.4 s puertas se abren
+   · 1.5 s destellos · ~3.1 s se desvanece el telón y entra la página. */
+
+#boot {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow: hidden;
+  cursor: pointer;
+  perspective: 1300px;
+  background: radial-gradient(ellipse at center, #ffffff 0%, #fff7e0 55%, #fbe7b0 100%);
+  transition: opacity 0.55s ease, transform 0.55s ease;
+}
+#boot.out { opacity: 0; transform: scale(1.04); pointer-events: none; }
+
+/* ── Lo que hay detrás de las puertas ── */
+#boot .glow {
+  position: absolute; left: 50%; top: 50%;
+  width: min(130vmin, 950px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 205, 80, 0.8), rgba(255, 205, 80, 0) 65%);
+  transform: translate(-50%, -50%) scale(0.3);
+  opacity: 0;
+  animation: bootGlow 1.7s 1.1s ease-out forwards;
+}
+@keyframes bootGlow {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+#boot .logo {
+  position: absolute; left: 50%; top: 50%;
+  width: min(78vw, 560px); height: auto;
+  mix-blend-mode: multiply; /* el fondo blanco del PNG se funde con el resplandor */
+  transform: translate(-50%, -50%) scale(0.9);
+  animation: bootLogo 1.4s 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+@keyframes bootLogo {
+  from { transform: translate(-50%, -50%) scale(0.9); }
+  to   { transform: translate(-50%, -50%) scale(1); }
+}
+
+#boot .spark {
+  position: absolute; left: 50%; top: 50%;
+  width: var(--s); height: var(--s);
+  background: var(--c);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  opacity: 0;
+  animation: bootSpark 1.2s var(--d) ease-out forwards;
+}
+@keyframes bootSpark {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0) rotate(0); }
+  20%  { opacity: 1; }
+  to   { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1) rotate(200deg); }
+}
+
+/* ── Puertas ── */
+#boot .door {
+  position: absolute; top: 0; width: 50%; height: 100%;
+  z-index: 3;
+  backface-visibility: hidden;
+  animation-duration: 1.25s;
+  animation-delay: 1.2s;
+  animation-timing-function: cubic-bezier(0.55, 0.05, 0.25, 1);
+  animation-fill-mode: forwards;
+  --in: 12%;   /* margen del panel del lado del centro */
+  --out: 9%;   /* margen del panel del lado exterior */
+}
+#boot .door.l {
+  left: 0; transform-origin: left center;
+  background: linear-gradient(90deg, #8a0808 0%, #a90c0c 45%, #b81414 100%);
+  border-right: 5px solid #e9b84a;
+  box-shadow: inset -18px 0 30px rgba(0, 0, 0, 0.25);
+  animation-name: bootOpenL;
+}
+#boot .door.r {
+  right: 0; transform-origin: right center;
+  background: linear-gradient(270deg, #8a0808 0%, #a90c0c 45%, #b81414 100%);
+  border-left: 5px solid #e9b84a;
+  box-shadow: inset 18px 0 30px rgba(0, 0, 0, 0.25);
+  animation-name: bootOpenR;
+}
+@keyframes bootOpenL {
+  from { transform: rotateY(0); filter: brightness(1); }
+  to   { transform: rotateY(86deg); filter: brightness(0.55); }
+}
+@keyframes bootOpenR {
+  from { transform: rotateY(0); filter: brightness(1); }
+  to   { transform: rotateY(-86deg); filter: brightness(0.55); }
+}
+
+/* paneles hundidos de la puerta */
+#boot .door .panel {
+  position: absolute;
+  border: 3px solid rgba(60, 0, 0, 0.35);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.07), inset 0 6px 18px rgba(0, 0, 0, 0.28), 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+#boot .door.l .panel { left: var(--out); right: var(--in); }
+#boot .door.r .panel { right: var(--out); left: var(--in); }
+#boot .door .panel.up { top: 16%; height: 30%; }
+#boot .door .panel.down { top: 52%; height: 34%; }
+
+/* pomo dorado */
+#boot .door .knob {
+  position: absolute; top: 55%;
+  width: clamp(18px, 4.2vmin, 34px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3c4, #e9b84a 55%, #9a6a10);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+#boot .door.l .knob { right: 4%; }
+#boot .door.r .knob { left: 4%; }
+
+/* luces navideñas en el borde superior */
+#boot .door .wire { position: absolute; top: 0; left: 0; right: 0; height: 52px; }
+#boot .door .wire::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 9px; height: 3px; background: #123a17; border-radius: 2px;
+}
+#boot .door .wire i {
+  position: absolute; top: 11px; width: 11px; height: 16px;
+  border-radius: 50% 50% 55% 55% / 45% 45% 60% 60%;
+  background: var(--c);
+  box-shadow: 0 0 10px 2px var(--c);
+  animation: bootTwinkle 0.9s var(--t) infinite alternate;
+}
+@keyframes bootTwinkle { from { opacity: 0.35; } to { opacity: 1; } }
+
+/* ── Corona ── */
+#boot .wreath {
+  position: absolute; left: 50%; top: 50%; z-index: 5;
+  width: min(36vmin, 250px); height: auto;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+  transform: translate(-50%, -50%) scale(0);
+  animation:
+    bootWreathIn 0.7s 0.15s cubic-bezier(0.3, 1.5, 0.5, 1) forwards,
+    bootWreathOut 0.45s 1.0s ease-in forwards;
+}
+@keyframes bootWreathIn {
+  from { transform: translate(-50%, -50%) scale(0) rotate(-25deg); opacity: 1; }
+  to   { transform: translate(-50%, -50%) scale(1) rotate(0); opacity: 1; }
+}
+@keyframes bootWreathOut {
+  from { transform: translate(-50%, -50%) scale(1) rotate(0); opacity: 1; }
+  to   { transform: translate(-50%, -80%) scale(1.35) rotate(8deg); opacity: 0; }
+}

@@ -50,6 +50,7 @@
 
   function setState(s) {
     state = s;
+    if (s.player) { try { localStorage.setItem('registered', '1'); } catch (e) { /* modo privado */ } }
     clockOffset = s.serverNow - Date.now();
     render();
   }
@@ -284,5 +285,6 @@
   }
 
   // ───────── inicio ─────────
-  refresh();
+  // Si hay intro, la primera consulta espera a que termine (así el reloj de la pregunta no corre detrás de ella)
+  (window.bootDone || Promise.resolve()).then(refresh);
 })();
